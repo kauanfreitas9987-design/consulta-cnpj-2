@@ -57,31 +57,39 @@ def consultar_atividades(cnpj):
     return atividades_resposta(dados)
 
 
-def buscar_empresas(caminho, termo, limite=200):
-    """Pesquisa CNAE principal ou secundário. Abre o índice somente para leitura."""
+def preparar_busca(termo, limite, postgres=False):
     termo = termo.strip()
     if not termo:
-        return []
+        return None, []
     codigo = codigo_cnae(termo)
     if not codigo and re.fullmatch(r"[\d\s./-]+", termo):
         raise ValueError("Informe um código CNAE de 7 dígitos.")
+    marcador = "%s" if postgres else "?"
+    if codigo:
+        filtro, parametros = "a.codigo = " + marcador, [codigo]
+    else:
+        funcao = "strpos" if postgres else "instr"
+        filtro, parametros = f"{funcao}(a.busca, {marcador}) > 0", [texto_busca(termo)]
+    prefixo = "cnae_live." if postgres else ""
+    consulta = f"""
+        SELECT DISTINCT e.cnpj, COALESCE(emp.nome, '') AS nome,
+            e.situacao, a.codigo, a.descricao,
+            CASE WHEN e.principal = a.codigo THEN 'Principal'
+                 ELSE 'Secundária' END AS tipo
+        FROM {prefixo}atividades a
+        JOIN {prefixo}estabelecimento_atividade ea ON ea.codigo = a.codigo
+        JOIN {prefixo}estabelecimentos e ON e.cnpj = ea.cnpj
+        LEFT JOIN {prefixo}empresas emp ON emp.raiz = substr(e.cnpj, 1, 8)
+        WHERE """ + filtro + " ORDER BY e.cnpj, a.codigo LIMIT " + marcador
+    return consulta, parametros + [max(1, min(int(limite), 1000))]
+
+
+def buscar_empresas(caminho, termo, limite=200):
+    """Pesquisa no índice SQLite local, aberto somente para leitura."""
+    consulta, parametros = preparar_busca(termo, limite)
+    if consulta is None:
+        return []
     uri = Path(caminho).resolve().as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as conexao:
         conexao.row_factory = sqlite3.Row
-        if codigo:
-            filtro, parametros = "a.codigo = ?", [codigo]
-        else:
-            filtro, parametros = "instr(a.busca, ?) > 0", [texto_busca(termo)]
-        consulta = """
-            SELECT DISTINCT e.cnpj, COALESCE(emp.nome, '') AS nome,
-                e.situacao, a.codigo, a.descricao,
-                CASE WHEN e.principal = a.codigo THEN 'Principal'
-                     ELSE 'Secundária' END AS tipo
-            FROM atividades a
-            JOIN estabelecimento_atividade ea ON ea.codigo = a.codigo
-            JOIN estabelecimentos e ON e.cnpj = ea.cnpj
-            LEFT JOIN empresas emp ON emp.raiz = substr(e.cnpj, 1, 8)
-            WHERE """ + filtro + " ORDER BY e.cnpj, a.codigo LIMIT ?"
-        return [dict(linha) for linha in conexao.execute(
-            consulta, parametros + [max(1, min(int(limite), 1000))]
-        )]
+        return [dict(linha) for linha in conexao.execute(consulta, parametros)]

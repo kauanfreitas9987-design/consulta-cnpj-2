@@ -10,6 +10,22 @@ import pandas as pd
 import streamlit as st
 
 from cnae import buscar_empresas, consultar_atividades
+from postgres_cnae import BancoIndisponivel, buscar_postgres
+
+
+def configuracao_busca():
+    dsn = os.environ.get("CNPJ_CNAE_DATABASE_URL")
+    if not dsn:
+        try:
+            dsn = st.secrets.get("CNPJ_CNAE_DATABASE_URL")
+        except FileNotFoundError:
+            pass
+    if dsn:
+        return "postgres", dsn
+    caminho = os.environ.get("CNPJ_CNAE_DB", "cnpj_cnae.sqlite3")
+    if os.path.isfile(caminho):
+        return "sqlite", caminho
+    return None, None
 
 
 def mostrar_cnae():
@@ -35,21 +51,30 @@ def mostrar_cnae():
                 except (URLError, TimeoutError, ValueError, OSError):
                     st.error("Não foi possível consultar a BrasilAPI. Verifique o CNPJ e tente novamente.")
     with busca:
-        caminho = os.environ.get("CNPJ_CNAE_DB", "cnpj_cnae.sqlite3")
-        st.caption("Busca no índice local dos dados abertos da Receita Federal.")
-        if not os.path.isfile(caminho):
-            st.info("Índice ainda não configurado. Consulte as instruções no README.")
+        tipo, destino = configuracao_busca()
+        st.caption("Busca nos dados abertos da Receita Federal.")
+        if tipo is None:
+            st.session_state.pop("resultados_busca_cnae", None)
+            st.info("Busca por CNAE indisponível. Configure o banco conforme o README. "
+                    "A consulta por CNPJ continua disponível.")
         else:
             with st.form("form_busca_cnae"):
-                termo = st.text_input("Código CNAE ou descrição")
+                termo = st.text_input("Código CNAE ou descrição", key="termo_busca_cnae")
                 pesquisar = st.form_submit_button("Buscar empresas")
             if pesquisar:
                 try:
-                    resultados = buscar_empresas(caminho, termo)
+                    if tipo == "postgres":
+                        resultados = buscar_postgres(destino, termo)
+                    else:
+                        resultados = buscar_empresas(destino, termo)
                     st.session_state["resultados_busca_cnae"] = resultados
-                except (ValueError, sqlite3.Error, OSError):
+                except ValueError:
                     st.session_state.pop("resultados_busca_cnae", None)
-                    st.error("Verifique o código informado e a configuração do índice.")
+                    st.error("Informe um código CNAE de 7 dígitos ou uma descrição.")
+                except (BancoIndisponivel, sqlite3.Error, OSError):
+                    st.session_state.pop("resultados_busca_cnae", None)
+                    st.warning("Banco de busca indisponível. Tente novamente mais tarde. "
+                               "A consulta por CNPJ continua disponível.")
             if "resultados_busca_cnae" in st.session_state:
                 resultados = st.session_state["resultados_busca_cnae"]
                 if resultados:
