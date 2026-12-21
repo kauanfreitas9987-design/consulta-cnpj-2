@@ -519,3 +519,7 @@ st.caption(
     "das fontes consultadas. Para confirmação oficial, consulte "
     "a Receita Federal."
 )
+
+from cnae_ui import mostrar_cnae
+
+mostrar_cnae()
