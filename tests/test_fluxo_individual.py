@@ -44,7 +44,7 @@ class TestFluxoIndividual(unittest.TestCase):
             campos = {r["Campo"]: r["Situação"] for r in resultado["conferencia"]}
             self.assertEqual(campos["CNAEs informados — códigos"], "CONFERIDO")
             self.assertEqual(campos["CNAE 6202300 — descrição"], "CONFERIDO")
-            self.assertEqual(len(tela.dataframe), 2)
+            self.assertEqual(len(tela.dataframe), 1)
 
     @patch.dict(os.environ, {"STREAMLIT_BROWSER_GATHER_USAGE_STATS": "false"})
     def test_fonte_indisponivel_mantem_outra(self):

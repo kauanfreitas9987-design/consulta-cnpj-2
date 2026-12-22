@@ -214,26 +214,54 @@ def apresentar(valor):
     return str(valor)
 
 
+def formatar_codigo_cnae(valor):
+    codigo = codigo_cnae(valor)
+    return f"{codigo[:4]}-{codigo[4]}/{codigo[5:]}" if codigo else "Código não informado"
+
+
+def grupos_cnaes(resultado):
+    grupos = {"Principal": [], "Secundários": [], "Sem classificação": []}
+    for item in resultado["atividades"]:
+        tipo = {"Principal": "Principal", "Secundária": "Secundários"}.get(item["Tipo"], "Sem classificação")
+        codigo = formatar_codigo_cnae(item["Código"])
+        descricao = item.get("Descrição") or "Não informada"
+        grupos[tipo].append(f"{codigo} — {descricao}")
+    return [(tipo, itens) for tipo, itens in grupos.items() if itens]
+
+
+def resumo_apresentacao(resultado):
+    resumo = resultado["resumo"]
+    grupos = grupos_cnaes(resultado)
+    cnaes = "\n".join(f"{tipo}:\n" + "\n".join(itens) for tipo, itens in grupos) or "Sem dados"
+    return {"CNPJ": apresentar(resumo.get("CNPJ")),
+            "Situação cadastral": apresentar(resumo.get("Situação cadastral")),
+            "Razão social": apresentar(resumo.get("Razão social")),
+            "CNAEs": cnaes}
+
+
 def gerar_excel_detalhado(resultado):
     wb = Workbook()
     resumo = wb.active
     resumo.title = "Resumo"
-    resumo.append(["Campo", "Resultado"])
-    for campo, valor in resultado["resumo"].items():
-        valor = apresentar(valor)
-        # Excel limita o texto de cada célula. Continue em outras linhas quando necessário.
-        for inicio in range(0, len(valor), 30000):
-            resumo.append([campo if inicio == 0 else f"{campo} (continuação)", valor[inicio:inicio + 30000]])
+    linha = resumo_apresentacao(resultado)
+    resumo.append(list(linha))
+    # O Excel limita cada célula a 32.767 caracteres. As atividades completas
+    # permanecem na aba Atividades quando o resumo excede esse limite.
+    valores = list(linha.values())
+    if len(valores[3]) > 32767:
+        valores[3] = "Lista extensa. Consulte a aba Atividades."
+    resumo.append(valores)
+    resumo.row_dimensions[2].height = min(409, max(32, 16 * (valores[3].count("\n") + 1)))
     atividades = wb.create_sheet("Atividades")
     atividades.append(["CNPJ", "Tipo de atividade", "Código CNAE", "Descrição"])
     for item in resultado["atividades"]:
-        atividades.append([item["CNPJ"], item["Tipo"], item["Código"], item["Descrição"]])
+        atividades.append([item["CNPJ"], item["Tipo"], formatar_codigo_cnae(item["Código"]), item["Descrição"]])
     conferencia = wb.create_sheet("Conferência")
     conferencia.append(["Campo analisado", "BrasilAPI", "OpenCNPJ", "Situação"])
     for item in resultado["conferencia"]:
         conferencia.append([item["Campo"], apresentar(item["BrasilAPI"]),
                             apresentar(item["OpenCNPJ"]), item["Situação"]])
-    for planilha, larguras in ((resumo, [28, 85]), (atividades, [22, 23, 18, 85]),
+    for planilha, larguras in ((resumo, [22, 24, 45, 100]), (atividades, [22, 23, 18, 85]),
                                 (conferencia, [42, 65, 65, 22])):
         planilha.freeze_panes = "A2"
         planilha.auto_filter.ref = planilha.dimensions
