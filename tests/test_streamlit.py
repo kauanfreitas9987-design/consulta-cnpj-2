@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from streamlit.testing.v1 import AppTest
+from consulta_detalhada import montar_resultado
 
 APP = str(Path(__file__).resolve().parents[1] / "app.py")
 
@@ -16,16 +17,20 @@ class TestAplicativo(unittest.TestCase):
         with patch("requests.get", return_value=resposta), patch("cota_api.CotaAPI.espera", return_value=0), \
              patch("cota_api.CotaAPI.desconhecido", return_value=False), \
              patch("cota_api.CotaAPI.exportar", return_value=b"{}"), \
-             patch("cnae_ui.consultar_atividades", return_value=[
-                 {"Tipo": "Principal", "Código": "4711302", "Descrição": "Comércio"}]):
+             patch("consulta_individual_ui.consultar_fontes", return_value=montar_resultado(
+                 "12345678000190", {"BrasilAPI": {"cnpj": "12345678000190", "razao": "Empresa de teste",
+                 "situacao": "ATIVA", "principal": {"codigo": "4711302", "descricao": "Comércio"},
+                 "secundarios": [], "todos": [{"codigo": "4711302", "descricao": "Comércio"}]}})):
             teste = AppTest.from_file(APP).run(timeout=90)
             self.assertFalse(teste.exception)
             teste.text_area[0].set_value("12345678000190\n12345678000190").run(timeout=90)
             next(b for b in teste.button if b.label == "Consultar CNPJs").click().run(timeout=90)
             self.assertEqual(teste.session_state["resultados_cnpjs"][0]["Status"], "ATIVO")
-            teste.text_input(key="cnpj_detalhe_cnae").set_value("12345678000190")
-            next(b for b in teste.button if b.label == "Consultar atividades").click().run(timeout=90)
+            teste.text_input(key="cnpj_individual").set_value("12345678000190")
+            next(b for b in teste.button if b.label == "Consultar").click().run(timeout=90)
             self.assertFalse(teste.exception)
+            self.assertEqual(teste.session_state["consulta_individual_resultado"]["resumo"]["Razão social"],
+                             "Empresa de teste")
 
     @patch.dict(os.environ, {"STREAMLIT_BROWSER_GATHER_USAGE_STATS": "false"})
     def test_busca_manual_e_paginacao(self):
