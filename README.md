@@ -11,6 +11,14 @@ streamlit run app.py
 
 O lote aceita até 10.000 CNPJs únicos. A velocidade e a disponibilidade dependem das APIs de consulta cadastral. A consulta de CNAEs por CNPJ usa a BrasilAPI e não depende da busca reversa.
 
+## Consulta individual e conferência
+
+Informe um CNPJ na seção **Consulta individual** e clique em **Consultar**. O aplicativo consulta BrasilAPI e OpenCNPJ uma vez cada e exibe razão social, situação e atividades. A conferência identifica dados iguais, divergentes, disponíveis em uma fonte ou ausentes. Falhas e limites de serviço não confirmam inexistência do CNPJ.
+
+A OpenCNPJ retorna uma lista de CNAEs sem identificar a atividade principal no formato observado. O aplicativo compara o conjunto de códigos e as descrições e identifica como **Não informado** o tipo que nenhuma fonte classificou. A classificação principal/secundária vem dos campos específicos da BrasilAPI. A comparação não pressupõe que a primeira posição da lista seja a principal.
+
+O botão **Baixar Excel da consulta** gera as abas Resumo, Atividades e Conferência. O relatório inclui apenas os campos solicitados. A consulta individual aceita CNPJ numérico ou alfanumérico de 14 caracteres, com ou sem a formatação usual. A disponibilidade para formatos novos depende de cada fonte. A entrada em lote mantém o processamento numérico existente.
+
 ## Busca por CNAE
 
 A [ApiForDevs](https://apifordevs.com/apis/listagem-de-pessoas-juridicas) documenta `GET https://api.apifordevs.com/api/v1/cnpj` como público e gratuito, com limite de 20 consultas por minuto e 300 por dia. A disponibilidade e os termos podem mudar.

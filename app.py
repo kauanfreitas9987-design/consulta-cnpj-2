@@ -7,6 +7,7 @@ import pandas as pd
 import requests
 import streamlit as st
 from openpyxl.styles import Font, PatternFill, Alignment
+from consulta_individual_ui import mostrar_individual
 
 # ==========================================
 # CONFIGURAÇÕES DO SITE
@@ -19,7 +20,8 @@ st.set_page_config(
 )
 
 st.title("Consulta de CNPJs")
-st.caption("Consulte os status cadastrais e baixe os resultados em Excel.")
+st.caption("Consulte dados cadastrais, confira as fontes e exporte os resultados.")
+mostrar_individual()
 
 OPENCNPJ_URL = "https://kitana.opencnpj.com/cnpj/{}"
 BRASILAPI_URL = "https://brasilapi.com.br/api/cnpj/v1/{}"
@@ -276,6 +278,8 @@ def gerar_excel(resultados):
 # ENTRADA DOS CNPJS
 # ==========================================
 
+st.divider()
+st.header("Consulta em lote")
 arquivo = st.file_uploader(
     "Enviar arquivo Excel ou CSV (opcional)",
     type=["xlsx", "csv"],
