@@ -6,40 +6,19 @@ import math
 import re
 import sqlite3
 import time
-from urllib.error import URLError
 
 import pandas as pd
 import streamlit as st
 
 from apifordevs import ApiIndisponivel, UFS, buscar_pagina
-from cnae import catalogo, codigo_cnae, consultar_atividades, encontrar_codigos
+from cnae import catalogo, encontrar_codigos
 from cota_api import CotaAPI, CotaIndisponivel
 
 
 def mostrar_cnae():
     st.divider()
-    st.header("CNAEs")
-    detalhe, busca = st.tabs(["Consultar por CNPJ", "Buscar empresas"])
-    with detalhe:
-        with st.form("form_detalhe_cnae"):
-            entrada = st.text_input("CNPJ", key="cnpj_detalhe_cnae")
-            consultar = st.form_submit_button("Consultar atividades")
-        if consultar:
-            cnpj = re.sub(r"[./\-\s]", "", entrada)
-            if not re.fullmatch(r"[0-9]{14}", cnpj):
-                st.error("Informe um CNPJ numérico com 14 dígitos.")
-            else:
-                try:
-                    with st.spinner("Consultando BrasilAPI..."):
-                        atividades = consultar_atividades(cnpj)
-                    if atividades:
-                        st.dataframe(pd.DataFrame(atividades), hide_index=True)
-                    else:
-                        st.info("A fonte não retornou atividades para este CNPJ.")
-                except (URLError, TimeoutError, ValueError, OSError):
-                    st.error("Não foi possível consultar a BrasilAPI. Tente novamente mais tarde.")
-    with busca:
-        mostrar_busca()
+    st.header("Busca de empresas por CNAE")
+    mostrar_busca()
 
 
 def executar_busca(parametros, cursor=None):

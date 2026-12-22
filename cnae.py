@@ -17,6 +17,8 @@ def codigo_cnae(valor):
     texto = str(valor or "").strip()
     if re.fullmatch(r"[0-9]{7}", texto):
         return texto
+    if re.fullmatch(r"[0-9]{6}", texto) and ("0" + texto) in catalogo():
+        return "0" + texto
     if re.fullmatch(r"[0-9]{4}-[0-9]/[0-9]{2}", texto):
         return re.sub(r"\D", "", texto)
     return ""
