@@ -23,9 +23,11 @@ class TestAplicativo(unittest.TestCase):
                  "secundarios": [], "todos": [{"codigo": "4711302", "descricao": "Comércio"}]}})):
             teste = AppTest.from_file(APP).run(timeout=90)
             self.assertFalse(teste.exception)
+            teste.radio(key="modo_consulta").set_value("Em lote").run(timeout=90)
             teste.text_area[0].set_value("12345678000190\n12345678000190").run(timeout=90)
             next(b for b in teste.button if b.label == "Consultar CNPJs").click().run(timeout=90)
             self.assertEqual(teste.session_state["resultados_cnpjs"][0]["Status"], "ATIVO")
+            teste.radio(key="modo_consulta").set_value("Individual").run(timeout=90)
             teste.text_input(key="cnpj_individual").set_value("12345678000190")
             next(b for b in teste.button if b.label == "Consultar").click().run(timeout=90)
             self.assertFalse(teste.exception)
@@ -43,6 +45,7 @@ class TestAplicativo(unittest.TestCase):
              patch("cnae_ui.buscar_pagina", side_effect=[pagina, ultima]) as buscar:
             teste = AppTest.from_file(APP).run(timeout=90)
             buscar.assert_not_called()
+            teste.radio(key="modo_consulta").set_value("Busca por CNAE").run(timeout=90)
             teste.text_input(key="termo_busca_cnae").set_value("6201501").run(timeout=90)
             next(b for b in teste.button if b.label == "Buscar empresas").click().run(timeout=90)
             self.assertFalse(teste.exception)

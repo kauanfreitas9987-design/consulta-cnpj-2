@@ -21,7 +21,6 @@ st.set_page_config(
 
 st.title("Consulta de CNPJs")
 st.caption("Consulte dados cadastrais, confira as fontes e exporte os resultados.")
-mostrar_individual()
 
 OPENCNPJ_URL = "https://kitana.opencnpj.com/cnpj/{}"
 BRASILAPI_URL = "https://brasilapi.com.br/api/cnpj/v1/{}"
@@ -278,252 +277,266 @@ def gerar_excel(resultados):
 # ENTRADA DOS CNPJS
 # ==========================================
 
-st.divider()
-st.header("Consulta em lote")
-arquivo = st.file_uploader(
-    "Enviar arquivo Excel ou CSV (opcional)",
-    type=["xlsx", "csv"],
-)
-
-texto = st.text_area(
-    "Cole os CNPJs abaixo",
-    placeholder="Um CNPJ por linha",
-    height=150,
-)
-
-try:
-    cnpjs = ler_arquivo(arquivo)
-except Exception:
-    st.error("Não foi possível ler o arquivo enviado.")
-    cnpjs = []
-
-# Aceita CNPJs colados, separados por linhas,
-# vírgulas, ponto e vírgula ou espaços.
-cnpjs += [
-    normalizar_cnpj(valor)
-    for valor in re.split(r"[\s,;]+", texto or "")
-    if normalizar_cnpj(valor)
-]
-
-# Remove duplicados sem alterar a ordem.
-cnpjs = list(dict.fromkeys(cnpjs))
-
-validos = [
-    cnpj for cnpj in cnpjs
-    if len(cnpj) == 14
-]
-
-invalidos = [
-    cnpj for cnpj in cnpjs
-    if len(cnpj) != 14
-]
-
-st.caption(
-    f"CNPJs únicos: {len(cnpjs):,}".replace(",", ".")
-)
-
-if len(cnpjs) > MAX_CNPJS:
-    st.error(
-        "O limite é de 10.000 CNPJs únicos por consulta. "
-        "Divida a lista em lotes menores."
-    )
-    st.stop()
-
-if invalidos:
-    with st.expander(
-        f"Ver {len(invalidos)} entrada(s) com formato inválido"
-    ):
-        st.write(invalidos[:200])
-
-
-# ==========================================
-# GUARDAR RESULTADOS
-# ==========================================
-
-if "resultados_cnpjs" not in st.session_state:
-    st.session_state.resultados_cnpjs = None
-
-
-# ==========================================
-# BOTÃO DE CONSULTA
-# ==========================================
-
-if st.button(
-    "Consultar CNPJs",
-    type="primary",
-    use_container_width=True,
-    disabled=not cnpjs,
-):
-
-    resultados = []
-
-    # Registra entradas inválidas separadamente.
-    for cnpj in invalidos:
-        resultados.append({
-            "CNPJ": cnpj,
-            "Status": "FORMATO INVÁLIDO",
-        })
-
-    barra = st.progress(
-        0,
-        text="Iniciando consulta...",
-    )
-
-    total_validos = len(validos)
-
-    for indice, cnpj in enumerate(validos, start=1):
-        resultado = consultar_cnpj(cnpj)
-        resultados.append(resultado)
-
-        barra.progress(
-            indice / max(total_validos, 1),
-            text=(
-                f"Consultando {indice:,} de "
-                f"{total_validos:,} CNPJs"
-            ).replace(",", "."),
-        )
-
-        if indice < total_validos:
-            time.sleep(0.3)
-
-    # Mantém a mesma ordem da lista original.
-    ordem = {
-        cnpj: indice
-        for indice, cnpj in enumerate(cnpjs)
-    }
-
-    resultados.sort(
-        key=lambda item: ordem.get(
-            item["CNPJ"],
-            10**9,
-        )
-    )
-
-    st.session_state.resultados_cnpjs = resultados
-
-    barra.progress(
-        1.0,
-        text="Consulta concluída!",
-    )
-
-
-# ==========================================
-# PAINEL DE RESULTADOS
-# ==========================================
-
-if st.session_state.resultados_cnpjs is not None:
-
-    df = pd.DataFrame(
-        st.session_state.resultados_cnpjs,
-        columns=COLUNAS,
-    )
-
-    # Padroniza os textos para contar corretamente.
-    contagens = (
-        df["Status"]
-        .fillna("")
-        .astype(str)
-        .str.strip()
-        .str.upper()
-        .value_counts()
-    )
-
-    total = len(df)
-
-    ativos = int(contagens.get("ATIVO", 0))
-    baixados = int(contagens.get("BAIXADO", 0))
-    nulos = int(contagens.get("NULO", 0))
-    inaptos = int(contagens.get("INAPTO", 0))
-    suspensos = int(contagens.get("SUSPENSO", 0))
-    erros = int(contagens.get("ERRO NA CONSULTA", 0))
-    invalidos = int(contagens.get("FORMATO INVÁLIDO", 0))
-
+def mostrar_lote():
     st.divider()
-    st.subheader("Painel de resultados")
-
-    # Total geral.
-    st.metric(
-        "Total processado",
-        f"{total:,}".replace(",", "."),
+    st.header("Consulta em lote")
+    arquivo = st.file_uploader(
+        "Enviar arquivo Excel ou CSV (opcional)",
+        type=["xlsx", "csv"],
     )
 
-    # Primeira linha.
-    col1, col2 = st.columns(2)
-
-    col1.metric(
-        "Ativos",
-        f"{ativos:,}".replace(",", "."),
+    texto = st.text_area(
+        "Cole os CNPJs abaixo",
+        placeholder="Um CNPJ por linha",
+        height=150,
     )
 
-    col2.metric(
-        "Baixados",
-        f"{baixados:,}".replace(",", "."),
+    try:
+        cnpjs = ler_arquivo(arquivo)
+    except Exception:
+        st.error("Não foi possível ler o arquivo enviado.")
+        cnpjs = []
+
+    # Aceita CNPJs colados, separados por linhas,
+    # vírgulas, ponto e vírgula ou espaços.
+    cnpjs += [
+        normalizar_cnpj(valor)
+        for valor in re.split(r"[\s,;]+", texto or "")
+        if normalizar_cnpj(valor)
+    ]
+
+    # Remove duplicados sem alterar a ordem.
+    cnpjs = list(dict.fromkeys(cnpjs))
+
+    validos = [
+        cnpj for cnpj in cnpjs
+        if len(cnpj) == 14
+    ]
+
+    invalidos = [
+        cnpj for cnpj in cnpjs
+        if len(cnpj) != 14
+    ]
+
+    st.caption(
+        f"CNPJs únicos: {len(cnpjs):,}".replace(",", ".")
     )
 
-    # Segunda linha.
-    col3, col4 = st.columns(2)
+    if len(cnpjs) > MAX_CNPJS:
+        st.error(
+            "O limite é de 10.000 CNPJs únicos por consulta. "
+            "Divida a lista em lotes menores."
+        )
+        st.stop()
 
-    col3.metric(
-        "Nulos",
-        f"{nulos:,}".replace(",", "."),
-    )
-
-    col4.metric(
-        "Inaptos",
-        f"{inaptos:,}".replace(",", "."),
-    )
-
-    # Terceira linha.
-    col5, col6 = st.columns(2)
-
-    col5.metric(
-        "Suspensos",
-        f"{suspensos:,}".replace(",", "."),
-    )
-
-    col6.metric(
-        "Erros na consulta",
-        f"{erros:,}".replace(",", "."),
-    )
-
-    # Formatos inválidos não são situações cadastrais.
     if invalidos:
-        st.metric(
-            "Formato inválido",
-            f"{invalidos:,}".replace(",", "."),
-        )
+        with st.expander(
+            f"Ver {len(invalidos)} entrada(s) com formato inválido"
+        ):
+            st.write(invalidos[:200])
 
-    st.divider()
-    st.subheader("Resultados individuais")
 
-    st.dataframe(
-        df,
-        use_container_width=True,
-        hide_index=True,
-    )
+    # ==========================================
+    # GUARDAR RESULTADOS
+    # ==========================================
 
-    st.download_button(
-        "Baixar Excel",
-        data=gerar_excel(
-            st.session_state.resultados_cnpjs
-        ),
-        file_name="consulta_cnpjs.xlsx",
-        mime=(
-            "application/vnd.openxmlformats-officedocument."
-            "spreadsheetml.sheet"
-        ),
+    if "resultados_cnpjs" not in st.session_state:
+        st.session_state.resultados_cnpjs = None
+
+
+    # ==========================================
+    # BOTÃO DE CONSULTA
+    # ==========================================
+
+    if st.button(
+        "Consultar CNPJs",
         type="primary",
         use_container_width=True,
+        disabled=not cnpjs,
+    ):
+
+        resultados = []
+
+        # Registra entradas inválidas separadamente.
+        for cnpj in invalidos:
+            resultados.append({
+                "CNPJ": cnpj,
+                "Status": "FORMATO INVÁLIDO",
+            })
+
+        barra = st.progress(
+            0,
+            text="Iniciando consulta...",
+        )
+
+        total_validos = len(validos)
+
+        for indice, cnpj in enumerate(validos, start=1):
+            resultado = consultar_cnpj(cnpj)
+            resultados.append(resultado)
+
+            barra.progress(
+                indice / max(total_validos, 1),
+                text=(
+                    f"Consultando {indice:,} de "
+                    f"{total_validos:,} CNPJs"
+                ).replace(",", "."),
+            )
+
+            if indice < total_validos:
+                time.sleep(0.3)
+
+        # Mantém a mesma ordem da lista original.
+        ordem = {
+            cnpj: indice
+            for indice, cnpj in enumerate(cnpjs)
+        }
+
+        resultados.sort(
+            key=lambda item: ordem.get(
+                item["CNPJ"],
+                10**9,
+            )
+        )
+
+        st.session_state.resultados_cnpjs = resultados
+
+        barra.progress(
+            1.0,
+            text="Consulta concluída!",
+        )
+
+
+    # ==========================================
+    # PAINEL DE RESULTADOS
+    # ==========================================
+
+    if st.session_state.resultados_cnpjs is not None:
+
+        df = pd.DataFrame(
+            st.session_state.resultados_cnpjs,
+            columns=COLUNAS,
+        )
+
+        # Padroniza os textos para contar corretamente.
+        contagens = (
+            df["Status"]
+            .fillna("")
+            .astype(str)
+            .str.strip()
+            .str.upper()
+            .value_counts()
+        )
+
+        total = len(df)
+
+        ativos = int(contagens.get("ATIVO", 0))
+        baixados = int(contagens.get("BAIXADO", 0))
+        nulos = int(contagens.get("NULO", 0))
+        inaptos = int(contagens.get("INAPTO", 0))
+        suspensos = int(contagens.get("SUSPENSO", 0))
+        erros = int(contagens.get("ERRO NA CONSULTA", 0))
+        invalidos = int(contagens.get("FORMATO INVÁLIDO", 0))
+
+        st.divider()
+        st.subheader("Painel de resultados")
+
+        # Total geral.
+        st.metric(
+            "Total processado",
+            f"{total:,}".replace(",", "."),
+        )
+
+        # Primeira linha.
+        col1, col2 = st.columns(2)
+
+        col1.metric(
+            "Ativos",
+            f"{ativos:,}".replace(",", "."),
+        )
+
+        col2.metric(
+            "Baixados",
+            f"{baixados:,}".replace(",", "."),
+        )
+
+        # Segunda linha.
+        col3, col4 = st.columns(2)
+
+        col3.metric(
+            "Nulos",
+            f"{nulos:,}".replace(",", "."),
+        )
+
+        col4.metric(
+            "Inaptos",
+            f"{inaptos:,}".replace(",", "."),
+        )
+
+        # Terceira linha.
+        col5, col6 = st.columns(2)
+
+        col5.metric(
+            "Suspensos",
+            f"{suspensos:,}".replace(",", "."),
+        )
+
+        col6.metric(
+            "Erros na consulta",
+            f"{erros:,}".replace(",", "."),
+        )
+
+        # Formatos inválidos não são situações cadastrais.
+        if invalidos:
+            st.metric(
+                "Formato inválido",
+                f"{invalidos:,}".replace(",", "."),
+            )
+
+        st.divider()
+        st.subheader("Resultados individuais")
+
+        st.dataframe(
+            df,
+            use_container_width=True,
+            hide_index=True,
+        )
+
+        st.download_button(
+            "Baixar Excel",
+            data=gerar_excel(
+                st.session_state.resultados_cnpjs
+            ),
+            file_name="consulta_cnpjs.xlsx",
+            mime=(
+                "application/vnd.openxmlformats-officedocument."
+                "spreadsheetml.sheet"
+            ),
+            type="primary",
+            use_container_width=True,
+        )
+
+    st.divider()
+
+    st.caption(
+        "Os resultados dependem da disponibilidade e da atualização "
+        "das fontes consultadas. Para confirmação oficial, consulte "
+        "a Receita Federal."
     )
 
-st.divider()
-
-st.caption(
-    "Os resultados dependem da disponibilidade e da atualização "
-    "das fontes consultadas. Para confirmação oficial, consulte "
-    "a Receita Federal."
-)
 
 from cnae_ui import mostrar_cnae
 
-mostrar_cnae()
+modo = st.radio(
+    "Modo de consulta",
+    ["Individual", "Em lote", "Busca por CNAE"],
+    horizontal=True,
+    key="modo_consulta",
+)
+
+if modo == "Individual":
+    mostrar_individual()
+elif modo == "Em lote":
+    mostrar_lote()
+else:
+    mostrar_cnae()
